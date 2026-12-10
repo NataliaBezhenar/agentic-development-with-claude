@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type Reac
 import { artworkPageUrl, imageUrl } from '../api/artic'
 import type { ArtworkWithImage } from '../types'
 import { ExternalLink } from './ExternalLink'
+import { ImageModal } from './ImageModal'
+import { Value } from './Value'
 
 interface ArtworkCardProps {
   artwork: ArtworkWithImage
@@ -11,11 +13,6 @@ interface ArtworkCardProps {
   retryKey?: number
   /** Called when the full-size image fails to load. */
   onImageError?: () => void
-}
-
-function Value({ children }: { children: string | null | undefined }) {
-  const text = children?.trim()
-  return text ? <>{text}</> : <span className="italic text-stone-600 dark:text-stone-400">Not available</span>
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -37,9 +34,10 @@ interface CardImageProps {
   title: string
   retryKey: number
   onError?: () => void
+  onEnlarge: () => void
 }
 
-function CardImage({ artwork, iiifUrl, alt, title, retryKey, onError }: CardImageProps) {
+function CardImage({ artwork, iiifUrl, alt, title, retryKey, onError, onEnlarge }: CardImageProps) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   // A changed query string makes the browser request the image again instead of reusing the failure.
@@ -77,6 +75,23 @@ function CardImage({ artwork, iiifUrl, alt, title, retryKey, onError }: CardImag
           className={`h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${loaded ? 'opacity-100' : 'opacity-0'}`}
         />
       )}
+      {!failed && (
+        <button
+          type="button"
+          aria-label={`Enlarge image of ${title}`}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            // Open the modal without flipping the card.
+            event.stopPropagation()
+            onEnlarge()
+          }}
+          className="absolute top-2 right-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }
@@ -86,6 +101,7 @@ const faceClass =
 
 export function ArtworkCard({ artwork, iiifUrl, retryKey = 0, onImageError }: ArtworkCardProps) {
   const [flipped, setFlipped] = useState(false)
+  const [zoomOpen, setZoomOpen] = useState(false)
   const frontButtonRef = useRef<HTMLButtonElement>(null)
   const backButtonRef = useRef<HTMLButtonElement>(null)
   const hasFlipped = useRef(false)
@@ -154,6 +170,7 @@ export function ArtworkCard({ artwork, iiifUrl, retryKey = 0, onImageError }: Ar
               title={title}
               retryKey={retryKey}
               onError={onImageError}
+              onEnlarge={() => setZoomOpen(true)}
             />
             <div className="flex min-h-0 flex-1 flex-col p-5">
               <dl className="min-h-0 flex-1 space-y-2 overflow-y-auto text-sm">
@@ -211,6 +228,16 @@ export function ArtworkCard({ artwork, iiifUrl, retryKey = 0, onImageError }: Ar
             </div>
           </div>
         </div>
+        {/* Outside the flipping element, so clicks in the modal don't flip the card. */}
+        <ImageModal
+          artwork={artwork}
+          iiifUrl={iiifUrl}
+          title={title}
+          alt={alt}
+          retryKey={retryKey}
+          open={zoomOpen}
+          onClose={() => setZoomOpen(false)}
+        />
       </article>
     </li>
   )
