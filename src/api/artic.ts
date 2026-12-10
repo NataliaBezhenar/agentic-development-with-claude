@@ -1,6 +1,7 @@
 import type { Artwork, ArtworksResponse, ArtworkWithImage, CollageItem } from '../types'
 
-const API_BASE = 'https://api.artic.edu/api/v1'
+// In dev, requests go through the Vite proxy (see vite.config.ts).
+const API_BASE = import.meta.env.DEV ? '/api/v1' : 'https://api.artic.edu/api/v1'
 
 const ARTWORK_FIELDS = [
   'id',
@@ -75,9 +76,14 @@ export async function fetchCollage(signal?: AbortSignal): Promise<CollageData> {
   }
 }
 
-/** Builds an IIIF image URL. 843px is the width the AIC docs recommend. */
+/**
+ * Builds an IIIF image URL. 843px is the width the AIC docs recommend.
+ * The image server blocks images on a localhost page, so in dev the same path
+ * goes through the Vite proxy (see vite.config.ts) instead of www.artic.edu.
+ */
 export function imageUrl(iiifUrl: string, imageId: string, width = 843): string {
-  return `${iiifUrl}/${imageId}/full/${width},/0/default.jpg`
+  const base = import.meta.env.DEV ? iiifUrl.replace(/^https:\/\/www\.artic\.edu/, '') : iiifUrl
+  return `${base}/${imageId}/full/${width},/0/default.jpg`
 }
 
 /** The artwork's page on the museum website. */
