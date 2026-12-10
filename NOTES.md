@@ -114,3 +114,135 @@ Add a `## Feature 1` section to `NOTES.md` with these subsections:
 3. Keyboard: Tab to "Show details", press Enter to flip, check focus moves to "Back to image", and check the theme toggle works with Enter/Space.
 4. Read the browser console for errors and warnings, and report any errors verbatim.
 5. Report what was checked, what was seen and what was not checked (e.g. screen-reader output and contrast measured by a tool may stay unchecked).
+
+## Feature 2
+
+### Prompt
+
+```text
+let's add feature - search by art name or by author name.  Кожну фічу ти робиш за чотири кроки: план у plan mode, рев'ю змін, запис у NOTES.md і коміт.
+```
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 2: Search by artwork title or artist name
+
+##### Context
+The gallery only lets you browse the collection page by page. The user wants to find artworks by **title** or by **artist name**.
+
+Decisions from the user:
+- One search box that matches both fields.
+- The search runs as you type (debounced); Enter runs it immediately.
+
+From the user's standing workflow, every feature goes through four steps: **plan (plan mode) → review of the changes → entry in NOTES.md → commit**.
+
+What was checked in the API (`/api/v1/artworks/search`, read-only requests in Chrome):
+- **`q=monet`:** a full-text search over every field. It returns 133,418 hits, mostly noise, so it can't be used.
+- **An Elasticsearch `query` in bracket notation works with GET.** The query used is a `multi_match` with `type=bool_prefix` and `operator=and` over `title` and `artist_title`, plus a filter that `image_id` exists. Results:
+  - `monet` and `monet claude` → 49 Monet works.
+  - `hokus` → Hokusai, so partial words work.
+  - `great wa` → *The Great Wave*.
+  - Every hit has an image.
+- `fields=` and `page`/`limit` work the same as on `/artworks`. The search endpoint can't page past 10,000 results, so `totalPages` must be capped.
+
+##### Changes
+
+###### 1. `src/api/artic.ts`
+- Add `searchArtworks(query: string, page: number, limit = 12, signal?): Promise<ArtworksPage>`:
+  - `GET ${API_BASE}/artworks/search` with these params, built with `URLSearchParams`:
+    - `query[bool][must][multi_match][query]=<query>`
+    - `query[bool][must][multi_match][type]=bool_prefix`
+    - `query[bool][must][multi_match][operator]=and`
+    - `query[bool][must][multi_match][fields][]=title`
+    - `query[bool][must][multi_match][fields][]=artist_title`
+    - `query[bool][filter][exists][field]=image_id`
+    - `page`, `limit`, `fields=ARTWORK_FIELDS`
+  - Reuse `getJson`, `hasImage` (kept as a safety net) and the `ArtworksPage` shape.
+  - Return `totalPages = Math.min(pagination.total_pages, Math.floor(10000 / limit))` and also `total` (the hit count), so the status can say how many results there are.
+- Add `total` to `ArtworksPage`. `fetchArtworks` returns it too.
+- The dev proxy already covers `/api/v1/*`, so `vite.config.ts` needs no change.
+
+###### 2. `src/hooks/useDebouncedValue.ts` (new)
+- A small generic `useDebouncedValue<T>(value, delayMs)` built on `setTimeout`/`clearTimeout`, with 400 ms used here.
+
+###### 3. `src/components/SearchBar.tsx` (new)
+- A `<form role="search">` that calls `preventDefault` on submit. Submitting (Enter) applies the query immediately and skips the debounce.
+- A visible `<label>` "Search artworks" tied to an `<input type="search">` with the placeholder "Search by title or artist…".
+- A clear (×) button with `aria-label="Clear search"`. It is shown only when there is text and returns focus to the input.
+- It follows the existing styling: stone/amber colours, `dark:` variants, and `focus-visible` outlines like `buttonClass` in `ArtworkCard.tsx`.
+- Props: `value`, `onChange`, `onSubmit`, `onClear`.
+
+###### 4. `src/components/Gallery.tsx`
+- State:
+  - `query`: what the input holds.
+  - `activeQuery`: the trimmed text the gallery shows. It is set from `useDebouncedValue(query)`, or immediately on submit or clear.
+  - `total`.
+- `loadPage(nextPage, q)`:
+  - It calls `searchArtworks` when `q` is non-empty and `fetchArtworks` otherwise.
+  - The existing `AbortController` logic already cancels stale requests, so fast typing can't show out-of-date results.
+- When `activeQuery` changes, it clears `items`, `page`, `totalPages`, `total` and `failedImages`, then calls `loadPage(1, activeQuery)`. "Load more" and "Try again" pass the current `activeQuery`.
+- The status text (both the live region and a small visible line under the search box) says one of:
+  - `Searching…`
+  - `Showing N of M results for “q”.`
+  - `No artworks match “q”.`, shown visibly with a "Clear search" button.
+  - In browse mode, the existing `Showing N artworks.`
+- `SearchBar` goes at the top of `<main>`, above the image-error banner and the grid.
+
+###### Not in scope
+- Syncing `?q=` to the URL.
+- Filters by date or place.
+- Search suggestions or autocomplete.
+
+##### Workflow steps after approval
+1. **Implement** on a branch `feature/search`.
+2. **Review the changes**: run the code-review skill on the diff, fix the real findings and report what was found.
+3. **NOTES.md**: add `## Feature 2` with `### Prompt` (the user's prompt, unchanged), `### Plan changes` (in Ukrainian, or `None`) and `### Plan` (this plan with its headings moved three levels lower). This is the same format as Feature 1.
+4. **Commit** on `feature/search`, with the attribution line. Ask before pushing or opening a PR.
+- Also save the four-step workflow to memory as a standing preference.
+
+##### Verification
+1. `npx tsc -b` and `npm run build` pass.
+2. In Chrome, against the running dev server:
+   - `monet` gives Monet works and a count.
+   - `hokus` (a partial word) gives Hokusai.
+   - `great wave` gives *The Great Wave*.
+   - `zzxxqq` gives the empty state; "Clear search" brings back browse mode.
+   - "Load more" works inside search results.
+   - Fast typing shows no stale results, which can be checked in the network requests (earlier requests are cancelled).
+   - Keyboard: Tab to the input, type, press Enter, then Tab to clear.
+   - Dark theme looks right.
+   - The console shows no errors.
+3. Report what was checked, what was seen and what was not checked.
+
+### Review
+
+Differences from the plan:
+- **No `useDebouncedValue` hook.** Syncing a debounced value into state in an effect raised an oxlint `react(set-state-in-effect)` warning and cost an extra render. Typing now starts a 400 ms timer in the change handler. Enter and "Clear" apply the query immediately. The plan's behaviour is unchanged.
+- **`FormEvent` → `SubmitEvent`** in `SearchBar`, because `FormEvent` is deprecated in the current React types.
+
+Code review (`/code-review medium`) on the diff:
+- **Fixed:** focus was lost after "Clear search" in the no-results panel, because the button disappears. Both clear buttons now move focus back to the input.
+- **Fixed:** pressing Enter did nothing after a failed search for the same query. It now retries.
+- **Fixed:** "No results" / "Load more" now depend on `hasMore`, so an empty first page can't hide later pages.
+- **Fixed:** the result count is formatted (e.g. `54,000`).
+- **Dismissed:** "`bool_prefix` may not be supported." Checked against the live API: `hokus` returns 564 Hokusai results.
+- **Left as is (already in the code before this feature):** the existing `react(set-state-in-effect)` warning on the initial load, and browse-mode paging past 10,000 results.
+
+Checked in the browser (dev server):
+- `mark` gives 470 results (Mark Rothko, Mark Bradford, *Interior of St. Mark's*), with "Showing 12 of 470 results".
+- A no-match query shows the empty state.
+- Typing sends one request once you stop.
+- No console errors.
+
+Checked against the proxied API:
+- `monet` gives 50 results over 5 pages, and page 2 is also Monet.
+- `hokus` gives Hokusai, and `great wave` gives *The Great Wave*.
+
+Not checked in the UI, because the tab was in use at the same time:
+- "Load more" inside search results.
+- The focus fix with the keyboard.
+- The dark theme for the new controls.
