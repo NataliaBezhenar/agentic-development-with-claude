@@ -39,6 +39,8 @@ export interface ArtworksPage {
   items: ArtworkWithImage[]
   iiifUrl: string
   totalPages: number
+  /** Number of matching artworks across all pages. */
+  total: number
 }
 
 export async function fetchArtworks(page: number, limit = 12, signal?: AbortSignal): Promise<ArtworksPage> {
@@ -52,6 +54,42 @@ export async function fetchArtworks(page: number, limit = 12, signal?: AbortSign
     items: json.data.filter(hasImage),
     iiifUrl: json.config.iiif_url,
     totalPages: json.pagination.total_pages,
+    total: json.pagination.total,
+  }
+}
+
+/** The search endpoint can't page past this many results. */
+const SEARCH_RESULT_WINDOW = 10_000
+
+/**
+ * Finds artworks whose title or artist name matches `query`. Every word must
+ * match, and the last one may be partial ("hokus" finds Hokusai). Only
+ * artworks with an image are returned.
+ */
+export async function searchArtworks(
+  query: string,
+  page: number,
+  limit = 12,
+  signal?: AbortSignal,
+): Promise<ArtworksPage> {
+  const match = 'query[bool][must][multi_match]'
+  const params = new URLSearchParams([
+    [`${match}[query]`, query],
+    [`${match}[type]`, 'bool_prefix'],
+    [`${match}[operator]`, 'and'],
+    [`${match}[fields][]`, 'title'],
+    [`${match}[fields][]`, 'artist_title'],
+    ['query[bool][filter][exists][field]', 'image_id'],
+    ['page', String(page)],
+    ['limit', String(limit)],
+    ['fields', ARTWORK_FIELDS],
+  ])
+  const json = await getJson<ArtworksResponse<Artwork>>(`${API_BASE}/artworks/search?${params}`, signal)
+  return {
+    items: json.data.filter(hasImage),
+    iiifUrl: json.config.iiif_url,
+    totalPages: Math.min(json.pagination.total_pages, Math.floor(SEARCH_RESULT_WINDOW / limit)),
+    total: json.pagination.total,
   }
 }
 
