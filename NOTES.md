@@ -25,95 +25,95 @@
 
 ### Plan
 
-#### Art Gallery catalog (Vite + React + TypeScript + Tailwind CSS)
+#### Каталог Art Gallery (Vite + React + TypeScript + Tailwind CSS)
 
-##### Context
-The repo `agentic-development-with-claude` contains only `NOTES.md`. The user wants an English-language catalog page for artworks from the Art Institute of Chicago API (`https://api.artic.edu/api/v1/artworks`). It needs flip cards, a working light/dark toggle, a loading state for each card, a header with an image collage, and proper accessibility. The result must be checked in the browser.
+##### Контекст
+Репозиторій `agentic-development-with-claude` містить лише `NOTES.md`. Користувачка хоче англомовну сторінку-каталог творів мистецтва з API Art Institute of Chicago (`https://api.artic.edu/api/v1/artworks`). Потрібні картки, що перегортаються, робочий перемикач світлої/темної теми, стан завантаження для кожної картки, хедер з колажем зображень і належна доступність. Результат треба перевірити в браузері.
 
-Decisions from the user:
-- Loading indicator: a skeleton inside each card while data loads, and a shimmer in the image area until that image has loaded.
-- Pagination: 12 cards first, then a "Load more" button.
-- Missing data: hide artworks without an image. Show missing text fields as "Not available".
-- `description`: render as sanitized HTML (DOMPurify). The back face scrolls when the text is long.
+Рішення користувачки:
+- Індикатор завантаження: скелетон усередині кожної картки, поки вантажаться дані, і мерехтіння (shimmer) в області зображення, доки це зображення не завантажиться.
+- Пагінація: спершу 12 карток, потім кнопка "Load more".
+- Відсутні дані: твори без зображення приховати. Відсутні текстові поля показувати як "Not available".
+- `description`: рендерити як очищений HTML (DOMPurify). Зворотний бік прокручується, коли текст довгий.
 
-##### Step 0: NOTES.md (first, after approval)
-Add a `## Feature 1` section to `NOTES.md` with these subsections:
-- `### Prompt`: the user's prompt, unchanged.
-- `### Plan changes`: in Ukrainian, what the user asked to change in the plan, or `None`.
-- `### Plan`: this plan, unchanged, with every heading moved three levels lower (`#` → `####`, `##` → `#####`).
+##### Крок 0: NOTES.md (спершу, після затвердження)
+Додати до `NOTES.md` розділ `## Feature 1` з такими підрозділами:
+- `### Prompt`: промпт користувачки без змін.
+- `### Plan changes`: українською, що користувачка просила змінити в плані, або `None`.
+- `### Plan`: цей план без змін, з кожним заголовком на три рівні нижче (`#` → `####`, `##` → `#####`).
 
-##### Setup
-- Scaffold a Vite React **TypeScript** app in the repo root with `npm create vite@latest . -- --template react-ts`, keeping `NOTES.md`. Keep `strict` mode on in the scaffolded `tsconfig`.
-- Tailwind CSS v4 via `@tailwindcss/vite`, with `@import "tailwindcss";` in `src/index.css`.
-- Class-based dark mode: `@custom-variant dark (&:where(.dark, .dark *));`
-- Add `dompurify`.
-- Add `node_modules`, `dist` and similar folders to `.gitignore` (Vite creates it).
+##### Налаштування
+- Створити застосунок Vite React **TypeScript** у корені репозиторію командою `npm create vite@latest . -- --template react-ts`, зберігши `NOTES.md`. Лишити ввімкненим режим `strict` у згенерованому `tsconfig`.
+- Tailwind CSS v4 через `@tailwindcss/vite`, з `@import "tailwindcss";` у `src/index.css`.
+- Темна тема на основі класу: `@custom-variant dark (&:where(.dark, .dark *));`
+- Додати `dompurify`.
+- Додати `node_modules`, `dist` та подібні теки в `.gitignore` (Vite його створює).
 
-##### Types: `src/types.ts`
-- `Artwork`: `id`, `title`, `date_display`, `artist_display`, `place_of_origin`, `short_description`, `description`, `image_id`, `thumbnail`. Nullable fields are typed `string | null`.
-- `Thumbnail`, `ArtworksResponse` (`data`, `pagination`, `config.iiif_url`) and `Theme = "light" | "dark"`.
+##### Типи: `src/types.ts`
+- `Artwork`: `id`, `title`, `date_display`, `artist_display`, `place_of_origin`, `short_description`, `description`, `image_id`, `thumbnail`. Поля, що можуть бути null, мають тип `string | null`.
+- `Thumbnail`, `ArtworksResponse` (`data`, `pagination`, `config.iiif_url`) і `Theme = "light" | "dark"`.
 
-##### Data layer: `src/api/artic.ts`
+##### Шар даних: `src/api/artic.ts`
 - `fetchArtworks(page: number, limit = 12, signal?: AbortSignal): Promise<{ items: Artwork[]; iiifUrl: string; totalPages: number }>` → `GET /api/v1/artworks?page=&limit=&fields=id,title,date_display,artist_display,place_of_origin,short_description,description,image_id,thumbnail`.
-  - Filter out items with no `image_id`.
-  - Return `{ items, iiifUrl: config.iiif_url, totalPages: pagination.total_pages }`.
-- `imageUrl(iiifUrl: string, imageId: string, width = 843): string` → `${iiifUrl}/${imageId}/full/${width},/0/default.jpg` (the IIIF size the docs recommend).
-- `fetchCollage(signal?: AbortSignal)` → one request for a page of artworks with `fields=id,title,image_id,thumbnail`. Take the first 5 that have images.
-- Add an `AIC-User-Agent` header with a generic client name only, no personal details. Use `AbortController` in effects.
+  - Відкинути елементи без `image_id`.
+  - Повернути `{ items, iiifUrl: config.iiif_url, totalPages: pagination.total_pages }`.
+- `imageUrl(iiifUrl: string, imageId: string, width = 843): string` → `${iiifUrl}/${imageId}/full/${width},/0/default.jpg` (розмір IIIF, який радить документація).
+- `fetchCollage(signal?: AbortSignal)` → один запит на сторінку творів з `fields=id,title,image_id,thumbnail`. Взяти перші 5, що мають зображення.
+- Додати заголовок `AIC-User-Agent` лише з загальною назвою клієнта, без особистих даних. Використовувати `AbortController` в ефектах.
 
-##### Components (`src/components/`)
-- **`ThemeToggle.tsx`** (top right of the header)
-  - A `<button>` with `aria-pressed` and an `aria-label` of "Switch to dark theme" or "Switch to light theme", plus a sun/moon SVG with `aria-hidden`.
-  - The `useTheme` hook (`src/hooks/useTheme.ts`) toggles `dark` on `<html>` and saves the choice to `localStorage`.
-  - Default: `prefers-color-scheme`.
-  - A small inline script in `index.html` sets the class before paint so the page doesn't flash.
+##### Компоненти (`src/components/`)
+- **`ThemeToggle.tsx`** (праворуч угорі в хедері)
+  - `<button>` з `aria-pressed` і `aria-label` "Switch to dark theme" або "Switch to light theme", плюс SVG сонця/місяця з `aria-hidden`.
+  - Хук `useTheme` (`src/hooks/useTheme.ts`) перемикає `dark` на `<html>` і зберігає вибір у `localStorage`.
+  - За замовчуванням: `prefers-color-scheme`.
+  - Невеликий інлайн-скрипт в `index.html` ставить клас до першого рендеру, щоб сторінка не блимала.
 - **`Header.tsx`**
-  - `<header>` with an `<h1>` "Art Gallery" and the theme toggle.
-  - Under them, the collage: a CSS grid of 5 images with varying spans. Each image has `alt` from `thumbnail.alt_text`, falling back to the title. The collage shows a skeleton while it loads.
+  - `<header>` з `<h1>` "Art Gallery" і перемикачем теми.
+  - Під ними колаж: CSS-сітка з 5 зображень різного розміру. Кожне зображення має `alt` з `thumbnail.alt_text`, а якщо його немає, то назву. Поки колаж вантажиться, показується скелетон.
 - **`Gallery.tsx`**
-  - `<main id="main">` with a responsive grid (1/2/3/4 columns).
-  - Keeps the list of items, the current page, the loading state and the error state.
-  - Shows 12 `CardSkeleton`s on the first load, then more skeletons after the existing cards while the next page loads.
-  - A "Load more" button that is disabled and shows "Loading…" while busy, and is hidden on the last page.
-  - An `aria-live="polite"` status ("Loaded 24 artworks" / error text) and an error message with a "Try again" button.
-- **`ArtworkCard.tsx` (props typed with `Artwork`)**: a 3D flip card using `perspective`, `transform-style: preserve-3d`, `backface-visibility: hidden` and `rotateY(180deg)`.
-  - **Front:** the image (lazy, a shimmer until `onLoad`, a fallback if `onError`), then:
+  - `<main id="main">` з адаптивною сіткою (1/2/3/4 колонки).
+  - Зберігає список елементів, поточну сторінку, стан завантаження і стан помилки.
+  - Показує 12 `CardSkeleton` при першому завантаженні, а потім ще скелетони після наявних карток, поки вантажиться наступна сторінка.
+  - Кнопка "Load more", яка неактивна і показує "Loading…", поки йде завантаження, і прихована на останній сторінці.
+  - Статус `aria-live="polite"` ("Loaded 24 artworks" / текст помилки) і повідомлення про помилку з кнопкою "Try again".
+- **`ArtworkCard.tsx` (props типізовані через `Artwork`)**: 3D-картка, що перегортається, з `perspective`, `transform-style: preserve-3d`, `backface-visibility: hidden` і `rotateY(180deg)`.
+  - **Лицьовий бік:** зображення (lazy, мерехтіння до `onLoad`, запасний варіант при `onError`), потім:
     - Title: `title`
     - Date: `date_display`
     - Artist: `artist_display`
     - Place of origin: `place_of_origin`
     - Summary: `short_description`
-  - **Back:** Title, Date, Artist, Place of origin, and Description: `description` as sanitized HTML. The back face scrolls (`overflow-y-auto`).
-  - Labels and values use a `<dl>`/`<dt>`/`<dd>` structure, and the title is an `<h2>`.
-  - **Flip:**
-    - Clicking anywhere on the card flips it, except clicks on links inside the description.
-    - For the keyboard, each face has a real `<button>` ("Show details" / "Back to image") with `aria-expanded` and `aria-controls`.
-    - The hidden face gets `inert` and `aria-hidden`, and focus moves to the other face's button after a flip.
-  - `motion-reduce:` variants turn off the rotation animation and swap the faces instantly.
-- **`CardSkeleton.tsx`**: a pulsing placeholder the same size as a card, with `aria-hidden`.
-- **`App.tsx`**: a "Skip to gallery" link, then `Header` and `Gallery`.
+  - **Зворотний бік:** Title, Date, Artist, Place of origin і Description: `description` як очищений HTML. Зворотний бік прокручується (`overflow-y-auto`).
+  - Мітки і значення мають структуру `<dl>`/`<dt>`/`<dd>`, а назва є `<h2>`.
+  - **Перегортання:**
+    - Клік будь-де на картці перегортає її, крім кліків по посиланнях в описі.
+    - Для клавіатури кожен бік має справжню `<button>` ("Show details" / "Back to image") з `aria-expanded` і `aria-controls`.
+    - Прихований бік отримує `inert` і `aria-hidden`, а після перегортання фокус переходить на кнопку іншого боку.
+  - Варіанти `motion-reduce:` вимикають анімацію обертання і міняють боки миттєво.
+- **`CardSkeleton.tsx`**: пульсуюча заглушка розміром з картку, з `aria-hidden`.
+- **`App.tsx`**: посилання "Skip to gallery", потім `Header` і `Gallery`.
 
-##### Accessibility checklist
-- Semantic landmarks (`header`, `main`) and a single `h1`; cards use `h2`.
-- Visible `focus-visible` rings on every control.
-- Text contrast of at least 4.5:1 in both themes.
-- Meaningful `alt` text on every image.
-- The theme state is available to assistive tech (`aria-pressed`).
-- Live region for loading and error messages.
-- `prefers-reduced-motion` is respected.
-- Links in the description stay reachable on the back face and are not nested inside another button.
+##### Чекліст доступності
+- Семантичні орієнтири (`header`, `main`) і один `h1`; картки використовують `h2`.
+- Видимі кільця `focus-visible` на кожному елементі керування.
+- Контраст тексту щонайменше 4.5:1 в обох темах.
+- Змістовний `alt` на кожному зображенні.
+- Стан теми доступний допоміжним технологіям (`aria-pressed`).
+- Live-регіон для повідомлень про завантаження і помилки.
+- `prefers-reduced-motion` враховується.
+- Посилання в описі лишаються досяжними на зворотному боці і не вкладені в іншу кнопку.
 
-##### Verification
-1. Run `npm run build` (`tsc -b` plus the Vite build); it should finish with no type errors or build errors. Then run `npm run dev` in the background.
-2. In Chrome (claude-in-chrome), open the dev URL and screenshot:
-   - the header with the collage and the gallery in the light theme;
-   - the skeletons on first load (where they can be caught);
-   - a flipped card with the full description;
-   - the dark theme after using the toggle, and that it survives a reload;
-   - "Load more" adding cards.
-3. Keyboard: Tab to "Show details", press Enter to flip, check focus moves to "Back to image", and check the theme toggle works with Enter/Space.
-4. Read the browser console for errors and warnings, and report any errors verbatim.
-5. Report what was checked, what was seen and what was not checked (e.g. screen-reader output and contrast measured by a tool may stay unchecked).
+##### Перевірка
+1. Запустити `npm run build` (`tsc -b` плюс збірка Vite); вона має пройти без помилок типів і збірки. Потім запустити `npm run dev` у фоні.
+2. У Chrome (claude-in-chrome) відкрити dev-URL і зробити скриншоти:
+   - хедера з колажем і галереєю у світлій темі;
+   - скелетонів при першому завантаженні (якщо вдасться їх зловити);
+   - перегорнутої картки з повним описом;
+   - темної теми після перемикача, і що вона зберігається після перезавантаження;
+   - "Load more", що додає картки.
+3. Клавіатура: Tab до "Show details", Enter для перегортання, перевірити, що фокус переходить на "Back to image", і що перемикач теми працює з Enter/Space.
+4. Прочитати консоль браузера на помилки й попередження і навести помилки дослівно.
+5. Звітувати, що перевірено, що видно і що не перевірено (наприклад, вивід скрінрідера і контраст, виміряний інструментом, можуть лишитися неперевіреними).
 
 ## Feature 2
 
@@ -129,31 +129,31 @@ None
 
 ### Plan
 
-#### Feature 2: Search by artwork title or artist name
+#### Feature 2: пошук за назвою твору або іменем автора
 
-##### Context
-The gallery only lets you browse the collection page by page. The user wants to find artworks by **title** or by **artist name**.
+##### Контекст
+Галерея дозволяє лише гортати колекцію сторінка за сторінкою. Користувачка хоче шукати твори за **назвою** або за **іменем автора**.
 
-Decisions from the user:
-- One search box that matches both fields.
-- The search runs as you type (debounced); Enter runs it immediately.
+Рішення користувачки:
+- Одне поле пошуку, яке шукає по обох полях.
+- Пошук запускається під час введення (з затримкою, debounce); Enter запускає його одразу.
 
-From the user's standing workflow, every feature goes through four steps: **plan (plan mode) → review of the changes → entry in NOTES.md → commit**.
+З постійного робочого процесу користувачки кожна фіча проходить чотири кроки: **план (plan mode) → рев'ю змін → запис у NOTES.md → коміт**.
 
-What was checked in the API (`/api/v1/artworks/search`, read-only requests in Chrome):
-- **`q=monet`:** a full-text search over every field. It returns 133,418 hits, mostly noise, so it can't be used.
-- **An Elasticsearch `query` in bracket notation works with GET.** The query used is a `multi_match` with `type=bool_prefix` and `operator=and` over `title` and `artist_title`, plus a filter that `image_id` exists. Results:
-  - `monet` and `monet claude` → 49 Monet works.
-  - `hokus` → Hokusai, so partial words work.
+Що перевірено в API (`/api/v1/artworks/search`, запити лише на читання в Chrome):
+- **`q=monet`:** повнотекстовий пошук по всіх полях. Повертає 133 418 збігів, переважно шум, тож використати його не можна.
+- **Запит Elasticsearch `query` у квадратних дужках працює з GET.** Використовується `multi_match` з `type=bool_prefix` і `operator=and` по `title` і `artist_title`, плюс фільтр, що `image_id` існує. Результати:
+  - `monet` і `monet claude` → 49 творів Моне.
+  - `hokus` → Хокусай, тож часткові слова працюють.
   - `great wa` → *The Great Wave*.
-  - Every hit has an image.
-- `fields=` and `page`/`limit` work the same as on `/artworks`. The search endpoint can't page past 10,000 results, so `totalPages` must be capped.
+  - Кожен збіг має зображення.
+- `fields=` і `page`/`limit` працюють так само, як в `/artworks`. Ендпоінт пошуку не гортає далі 10 000 результатів, тож `totalPages` треба обмежити.
 
-##### Changes
+##### Зміни
 
 ###### 1. `src/api/artic.ts`
-- Add `searchArtworks(query: string, page: number, limit = 12, signal?): Promise<ArtworksPage>`:
-  - `GET ${API_BASE}/artworks/search` with these params, built with `URLSearchParams`:
+- Додати `searchArtworks(query: string, page: number, limit = 12, signal?): Promise<ArtworksPage>`:
+  - `GET ${API_BASE}/artworks/search` з такими параметрами, зібраними через `URLSearchParams`:
     - `query[bool][must][multi_match][query]=<query>`
     - `query[bool][must][multi_match][type]=bool_prefix`
     - `query[bool][must][multi_match][operator]=and`
@@ -161,88 +161,197 @@ What was checked in the API (`/api/v1/artworks/search`, read-only requests in Ch
     - `query[bool][must][multi_match][fields][]=artist_title`
     - `query[bool][filter][exists][field]=image_id`
     - `page`, `limit`, `fields=ARTWORK_FIELDS`
-  - Reuse `getJson`, `hasImage` (kept as a safety net) and the `ArtworksPage` shape.
-  - Return `totalPages = Math.min(pagination.total_pages, Math.floor(10000 / limit))` and also `total` (the hit count), so the status can say how many results there are.
-- Add `total` to `ArtworksPage`. `fetchArtworks` returns it too.
-- The dev proxy already covers `/api/v1/*`, so `vite.config.ts` needs no change.
+  - Перевикористати `getJson`, `hasImage` (лишається як підстраховка) і форму `ArtworksPage`.
+  - Повертати `totalPages = Math.min(pagination.total_pages, Math.floor(10000 / limit))` і також `total` (кількість збігів), щоб статус міг сказати, скільки є результатів.
+- Додати `total` до `ArtworksPage`. `fetchArtworks` теж його повертає.
+- Dev-проксі вже покриває `/api/v1/*`, тож `vite.config.ts` не потребує змін.
 
-###### 2. `src/hooks/useDebouncedValue.ts` (new)
-- A small generic `useDebouncedValue<T>(value, delayMs)` built on `setTimeout`/`clearTimeout`, with 400 ms used here.
+###### 2. `src/hooks/useDebouncedValue.ts` (новий)
+- Невеликий узагальнений `useDebouncedValue<T>(value, delayMs)` на `setTimeout`/`clearTimeout`; тут використовується 400 мс.
 
-###### 3. `src/components/SearchBar.tsx` (new)
-- A `<form role="search">` that calls `preventDefault` on submit. Submitting (Enter) applies the query immediately and skips the debounce.
-- A visible `<label>` "Search artworks" tied to an `<input type="search">` with the placeholder "Search by title or artist…".
-- A clear (×) button with `aria-label="Clear search"`. It is shown only when there is text and returns focus to the input.
-- It follows the existing styling: stone/amber colours, `dark:` variants, and `focus-visible` outlines like `buttonClass` in `ArtworkCard.tsx`.
+###### 3. `src/components/SearchBar.tsx` (новий)
+- `<form role="search">`, що викликає `preventDefault` при сабміті. Сабміт (Enter) застосовує запит одразу, без затримки.
+- Видимий `<label>` "Search artworks", пов'язаний з `<input type="search">` з плейсхолдером "Search by title or artist…".
+- Кнопка очищення (×) з `aria-label="Clear search"`. Показується лише коли є текст і повертає фокус у поле.
+- Дотримується наявних стилів: кольори stone/amber, варіанти `dark:` і контури `focus-visible`, як `buttonClass` в `ArtworkCard.tsx`.
 - Props: `value`, `onChange`, `onSubmit`, `onClear`.
 
 ###### 4. `src/components/Gallery.tsx`
-- State:
-  - `query`: what the input holds.
-  - `activeQuery`: the trimmed text the gallery shows. It is set from `useDebouncedValue(query)`, or immediately on submit or clear.
+- Стан:
+  - `query`: що містить поле.
+  - `activeQuery`: обрізаний текст, який показує галерея. Він береться з `useDebouncedValue(query)` або одразу при сабміті чи очищенні.
   - `total`.
 - `loadPage(nextPage, q)`:
-  - It calls `searchArtworks` when `q` is non-empty and `fetchArtworks` otherwise.
-  - The existing `AbortController` logic already cancels stale requests, so fast typing can't show out-of-date results.
-- When `activeQuery` changes, it clears `items`, `page`, `totalPages`, `total` and `failedImages`, then calls `loadPage(1, activeQuery)`. "Load more" and "Try again" pass the current `activeQuery`.
-- The status text (both the live region and a small visible line under the search box) says one of:
+  - Викликає `searchArtworks`, коли `q` непорожній, а інакше `fetchArtworks`.
+  - Наявна логіка `AbortController` уже скасовує застарілі запити, тож швидке введення не покаже застарілих результатів.
+- Коли `activeQuery` змінюється, він очищує `items`, `page`, `totalPages`, `total` і `failedImages`, а потім викликає `loadPage(1, activeQuery)`. "Load more" і "Try again" передають поточний `activeQuery`.
+- Текст статусу (і в live-регіоні, і невеликим видимим рядком під полем пошуку) каже одне з:
   - `Searching…`
   - `Showing N of M results for “q”.`
-  - `No artworks match “q”.`, shown visibly with a "Clear search" button.
-  - In browse mode, the existing `Showing N artworks.`
-- `SearchBar` goes at the top of `<main>`, above the image-error banner and the grid.
+  - `No artworks match “q”.`, показане видимо з кнопкою "Clear search".
+  - У режимі перегляду наявне `Showing N artworks.`
+- `SearchBar` стоїть угорі `<main>`, над банером помилок зображень і сіткою.
 
-###### Not in scope
-- Syncing `?q=` to the URL.
-- Filters by date or place.
-- Search suggestions or autocomplete.
+###### Поза обсягом
+- Синхронізація `?q=` з URL.
+- Фільтри за датою чи місцем.
+- Підказки чи автодоповнення пошуку.
 
-##### Workflow steps after approval
-1. **Implement** on a branch `feature/search`.
-2. **Review the changes**: run the code-review skill on the diff, fix the real findings and report what was found.
-3. **NOTES.md**: add `## Feature 2` with `### Prompt` (the user's prompt, unchanged), `### Plan changes` (in Ukrainian, or `None`) and `### Plan` (this plan with its headings moved three levels lower). This is the same format as Feature 1.
-4. **Commit** on `feature/search`, with the attribution line. Ask before pushing or opening a PR.
-- Also save the four-step workflow to memory as a standing preference.
+##### Кроки робочого процесу після затвердження
+1. **Реалізувати** в гілці `feature/search`.
+2. **Рев'ю змін**: запустити скіл code-review на diff, виправити справжні зауваження і звітувати, що знайдено.
+3. **NOTES.md**: додати `## Feature 2` з `### Prompt` (промпт користувачки без змін), `### Plan changes` (українською, або `None`) і `### Plan` (цей план із заголовками на три рівні нижче). Це той самий формат, що й у Feature 1.
+4. **Коміт** у `feature/search` з рядком атрибуції. Перед push або відкриттям PR спитати.
+- Також зберегти чотирикроковий процес у пам'ять як постійне правило.
 
-##### Verification
-1. `npx tsc -b` and `npm run build` pass.
-2. In Chrome, against the running dev server:
-   - `monet` gives Monet works and a count.
-   - `hokus` (a partial word) gives Hokusai.
-   - `great wave` gives *The Great Wave*.
-   - `zzxxqq` gives the empty state; "Clear search" brings back browse mode.
-   - "Load more" works inside search results.
-   - Fast typing shows no stale results, which can be checked in the network requests (earlier requests are cancelled).
-   - Keyboard: Tab to the input, type, press Enter, then Tab to clear.
-   - Dark theme looks right.
-   - The console shows no errors.
-3. Report what was checked, what was seen and what was not checked.
+##### Перевірка
+1. `npx tsc -b` і `npm run build` проходять.
+2. У Chrome, на запущеному dev-сервері:
+   - `monet` дає твори Моне і кількість.
+   - `hokus` (часткове слово) дає Хокусая.
+   - `great wave` дає *The Great Wave*.
+   - `zzxxqq` дає порожній стан; "Clear search" повертає режим перегляду.
+   - "Load more" працює в результатах пошуку.
+   - Швидке введення не показує застарілих результатів; це видно в мережевих запитах (попередні запити скасовуються).
+   - Клавіатура: Tab до поля, ввести текст, натиснути Enter, потім Tab до очищення.
+   - Темна тема виглядає правильно.
+   - У консолі немає помилок.
+3. Звітувати, що перевірено, що видно і що не перевірено.
 
 ### Review
 
-Differences from the plan:
-- **No `useDebouncedValue` hook.** Syncing a debounced value into state in an effect raised an oxlint `react(set-state-in-effect)` warning and cost an extra render. Typing now starts a 400 ms timer in the change handler. Enter and "Clear" apply the query immediately. The plan's behaviour is unchanged.
-- **`FormEvent` → `SubmitEvent`** in `SearchBar`, because `FormEvent` is deprecated in the current React types.
+Відмінності від плану:
+- **Немає хука `useDebouncedValue`.** Синхронізація відкладеного значення у стан через ефект давала попередження oxlint `react(set-state-in-effect)` і зайвий рендер. Тепер введення запускає таймер на 400 мс в обробнику змін. Enter і "Clear" застосовують запит одразу. Поведінка з плану не змінилася.
+- **`FormEvent` → `SubmitEvent`** у `SearchBar`, бо `FormEvent` застарілий у поточних типах React.
 
-Code review (`/code-review medium`) on the diff:
-- **Fixed:** focus was lost after "Clear search" in the no-results panel, because the button disappears. Both clear buttons now move focus back to the input.
-- **Fixed:** pressing Enter did nothing after a failed search for the same query. It now retries.
-- **Fixed:** "No results" / "Load more" now depend on `hasMore`, so an empty first page can't hide later pages.
-- **Fixed:** the result count is formatted (e.g. `54,000`).
-- **Dismissed:** "`bool_prefix` may not be supported." Checked against the live API: `hokus` returns 564 Hokusai results.
-- **Left as is (already in the code before this feature):** the existing `react(set-state-in-effect)` warning on the initial load, and browse-mode paging past 10,000 results.
+Code review (`/code-review medium`) на diff:
+- **Виправлено:** фокус губився після "Clear search" у панелі без результатів, бо кнопка зникає. Обидві кнопки очищення тепер повертають фокус у поле.
+- **Виправлено:** Enter нічого не робив після невдалого пошуку того самого запиту. Тепер він повторює спробу.
+- **Виправлено:** "No results" / "Load more" тепер залежать від `hasMore`, тож порожня перша сторінка не може приховати наступні.
+- **Виправлено:** кількість результатів форматується (наприклад, `54,000`).
+- **Відхилено:** "`bool_prefix` може не підтримуватися." Перевірено на живому API: `hokus` повертає 564 результати Хокусая.
+- **Лишено як є (уже було в коді до цієї фічі):** наявне попередження `react(set-state-in-effect)` при першому завантаженні і гортання в режимі перегляду далі 10 000 результатів.
 
-Checked in the browser (dev server):
-- `mark` gives 470 results (Mark Rothko, Mark Bradford, *Interior of St. Mark's*), with "Showing 12 of 470 results".
-- A no-match query shows the empty state.
-- Typing sends one request once you stop.
-- No console errors.
+Перевірено в браузері (dev-сервер):
+- `mark` дає 470 результатів (Mark Rothko, Mark Bradford, *Interior of St. Mark's*), з "Showing 12 of 470 results".
+- Запит без збігів показує порожній стан.
+- Введення надсилає один запит, коли перестаєш друкувати.
+- Помилок у консолі немає.
 
-Checked against the proxied API:
-- `monet` gives 50 results over 5 pages, and page 2 is also Monet.
-- `hokus` gives Hokusai, and `great wave` gives *The Great Wave*.
+Перевірено на проксійованому API:
+- `monet` дає 50 результатів на 5 сторінках, і сторінка 2 теж Моне.
+- `hokus` дає Хокусая, а `great wave` дає *The Great Wave*.
 
-Not checked in the UI, because the tab was in use at the same time:
-- "Load more" inside search results.
-- The focus fix with the keyboard.
-- The dark theme for the new controls.
+Не перевірено в UI, бо вкладка тоді використовувалась паралельно:
+- "Load more" в результатах пошуку.
+- Виправлення фокуса з клавіатури.
+- Темна тема для нових елементів керування.
+
+## Feature 3
+
+### Prompt
+
+```text
+Додай перемикач світлої і темної теми.
+Вибрана тема зберігається після перезавантаження сторінки.
+Готово, коли [як виглядає кожна тема, що буде після перезавантаження і як це перевірити].
+Перевір результат у браузері: покажи, що перевірив, що побачив і чого не перевірив.
+Якщо в консолі є помилки, наведи їх.
+Перед планом спитай мене про все, що незрозуміло.
+Після затвердження плану спершу створи в NOTES.md розділ «Feature 3» з підрозділами Prompt, Plan changes і Plan.
+У Prompt встав цей промпт без змін.
+У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+```
+
+### Plan changes
+
+- Написати план і NOTES.md українською мовою.
+- Перекласти українською наявні розділи Feature 1 і Feature 2 у NOTES.md.
+- Після затвердження закомітити, створити PR і змерджити Feature 2 і Feature 3 (замість «перед push або PR спитати»).
+
+### Plan
+
+#### Feature 3: перемикач світлої/темної теми, що зберігається після перезавантаження
+
+##### Контекст
+Користувачка хоче перемикач світлої і темної теми, вибір якого зберігається після перезавантаження сторінки, і результат треба перевірити в браузері. Перемикач уже є з Feature 1:
+- `src/components/ThemeToggle.tsx`: кнопка з `aria-pressed`, `aria-label` та іконкою сонця або місяця. Вона стоїть у `Header.tsx`.
+- `src/hooks/useTheme.ts`: перемикає клас `dark` на `<html>`, задає `color-scheme` і зберігає `localStorage.theme`.
+- `index.html`: інлайн-скрипт читає `localStorage.theme` (або бере `prefers-color-scheme`) і ставить клас до першого рендеру.
+- `src/index.css`: варіант `dark` на основі класу та кольори `body`.
+
+Рішення користувачки:
+- **Обсяг:** перевірити наявну реалізацію і змінювати код лише там, де перевірка не пройде.
+- **Критерії готовності:** ті, що нижче.
+- **Гілка:** нова `feature/theme` від `feature/search`.
+- **Мова:** план і NOTES.md українською. Існуючі розділи Feature 1 і Feature 2 теж перекласти.
+
+##### Критерії готовності
+- **Світла тема:** фон сторінки stone-100, темний текст, на перемикачі іконка місяця (мітка "Switch to dark theme", `aria-pressed="false"`).
+- **Темна тема:** фон сторінки stone-950, світлий текст, іконка сонця (мітка "Switch to light theme", `aria-pressed="true"`).
+- **Після перезавантаження** повертається остання вибрана тема, і інша тема не блимає.
+- **Як перевірити:** перемкнути тему, прочитати `localStorage.theme`, перезавантажити сторінку і зробити скриншоти обох тем.
+
+##### Кроки
+1. Створити гілку: `git switch -c feature/theme` від `feature/search`.
+2. **Спершу NOTES.md:**
+   - Додати `## Feature 3` з такими підрозділами:
+     - `### Prompt`: промпт без змін.
+     - `### Plan changes`: українською, що користувачка просила змінити в плані.
+     - `### Plan`: цей план без змін, із заголовками на три рівні нижчими.
+   - Перекласти українською тексти Plan і Review у Feature 1 і Feature 2. Промпти, код, назви файлів та ідентифікатори лишаються як є.
+   - Назви розділів (Prompt, Plan changes, Plan, Review) теж лишаються як є, бо так задано в промпті.
+3. **Перевірка в браузері** (dev-сервер + Chrome):
+   - Очистити `localStorage.theme`, завантажити сторінку і записати початкову тему. Вона має збігатися з `prefers-color-scheme` ОС.
+   - Світла тема: зробити скриншот, прочитати клас `<html>`, фон `body` та `aria-label`/`aria-pressed` перемикача.
+   - Клік по перемикачу → темна тема: зробити скриншот, потім перевірити `localStorage.theme === "dark"`, клас `html.dark` і `color-scheme: dark`.
+   - Перезавантажити → тема лишається темною. Перевірити, що клас `dark` стоїть на `<html>` ще до монтування React: його ставить інлайн-скрипт, тож нічого не блимає.
+   - Перемкнути назад на світлу, перезавантажити → тема лишається світлою.
+   - Клавіатура: Tab до перемикача, потім Enter і Space.
+   - Вибірково перевірити, як у темній темі виглядають картки, поле пошуку і перегорнута картка. У Feature 2 це лишилось неперевіреним.
+   - Прочитати повідомлення консолі і навести помилки дослівно.
+4. **Виправити** лише те, що не пройшло в кроці 3, зберігаючи наявні файли і підходи.
+5. **Рев'ю:**
+   - Якщо код змінився, запустити code-review на diff і виправити справжні зауваження.
+   - Додати до Feature 3 у NOTES.md підрозділ `### Review` українською, як у Feature 2: що перевірено, що видно, що не перевірено, і помилки консолі.
+6. **Коміт** у `feature/theme` з рядком атрибуції. Перед push або PR спитати.
+- Зберегти в пам'ять постійне правило: плани і NOTES.md пишуться українською.
+
+##### Перевірка
+- `npm run build` проходить (якщо код змінювався).
+- Усі перевірки в браузері з кроку 3 проходять. Є скриншоти обох тем і послідовності світла → темна → перезавантаження.
+- Звіт:
+  - що перевірено;
+  - що видно;
+  - що не перевірено (наприклад, вивід скрінрідера, виміряний контраст, інші браузери);
+  - помилки консолі, якщо є.
+
+### Review
+
+Код не змінювався: наявна реалізація з Feature 1 пройшла всі перевірки, тож збірка і code-review не знадобились.
+
+Перевірено в браузері (Chrome, dev-сервер `http://localhost:5174/`):
+- **Без збереженої теми:** після очищення `localStorage.theme` сторінка відкрилась у світлій темі, як і ОС (`prefers-color-scheme: dark` = false). Хук одразу записав `localStorage.theme = "light"`.
+- **Світла тема:**
+  - фон `body` `oklch(0.97 0.001 106.424)` (stone-100), текст `oklch(0.216 0.006 56.043)` (stone-900);
+  - `<html>` без класу, `color-scheme: light`;
+  - на перемикачі іконка місяця, `aria-label="Switch to dark theme"`, `aria-pressed="false"`.
+- **Клік → темна тема:**
+  - фон `oklch(0.147 0.004 49.25)` (stone-950), текст stone-100;
+  - `html.dark`, `color-scheme: dark`, `localStorage.theme = "dark"`;
+  - іконка сонця, `aria-label="Switch to light theme"`, `aria-pressed="true"`.
+- **Перезавантаження в темній темі:** тема лишилась темною (`html.dark`, фон stone-950). Інлайн-скрипт, що читає `localStorage.theme`, стоїть у `<head>` перед `/src/main.tsx`, тож клас ставиться до першого рендеру.
+- **Перезавантаження у світлій темі:** тема лишилась світлою.
+- **Клавіатура:** з фокусом на перемикачі Enter перемкнув на світлу, Space — назад на темну. Фокус лишається на кнопці.
+- **Темна тема в інших частинах:** хедер з колажем, поле пошуку, картки і перегорнута картка з описом читаються добре (це не було перевірено у Feature 2).
+- **Консоль:** після останнього перезавантаження і перемикань помилок немає.
+
+Не перевірено:
+- Чи справді немає блимання на повільному з'єднанні (перевірено лише порядок скриптів у HTML і клас після завантаження, без запису відео).
+- Помилки консолі під час самого завантаження сторінки: відстеження консолі почалося вже після нього.
+- Вивід скрінрідера, виміряний інструментом контраст, інші браузери.
+- Поведінка, коли `localStorage` недоступний (приватний режим).
+
+Зауваження без змін у коді:
+- Під час першого візиту хук одразу зберігає системну тему, тож потім сторінка вже не стежить за змінами теми ОС. Це відповідає вимозі «вибрана тема зберігається»; варіант «System» лишився поза обсягом.
