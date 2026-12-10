@@ -18,7 +18,10 @@ function artic(target: string): ProxyOptions {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // GitHub Pages serves the site from /<repo>/, so the build needs that base.
+  // Dev keeps the root path.
+  base: command === 'build' ? '/agentic-development-with-claude/' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     // artic.edu doesn't serve a localhost page reliably: the image server blocks
@@ -30,4 +33,4 @@ export default defineConfig({
       '/api/v1': artic('https://api.artic.edu'),
     },
   },
-})
+}))
