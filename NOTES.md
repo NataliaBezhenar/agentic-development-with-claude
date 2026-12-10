@@ -1,5 +1,9 @@
 # Notes
 
+Розгорнута версія: https://nataliabezhenar.github.io/agentic-development-with-claude/
+
+На GitHub Pages повнорозмірні зображення не завантажуються: сервер зображень artic.edu їх блокує, тому показуються лише розмиті прев'ю. Локально (`npm run dev`) зображення працюють через проксі Vite.
+
 ## Feature 1
 
 ### Prompt
