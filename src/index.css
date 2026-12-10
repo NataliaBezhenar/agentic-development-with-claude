@@ -5,6 +5,8 @@
 @layer base {
   html {
     color-scheme: light;
+    /* Keeps the layout from shifting when the modal hides the scrollbar. */
+    scrollbar-gutter: stable;
   }
   html.dark {
     color-scheme: dark;
@@ -29,4 +31,9 @@
 .artwork-description a:focus-visible {
   outline: 2px solid var(--color-amber-600);
   outline-offset: 2px;
+}
+
+/* Keep the page from scrolling behind an open modal. */
+body:has(dialog[open]) {
+  overflow: hidden;
 }
